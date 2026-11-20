@@ -63,6 +63,8 @@ PlasmaCore.Dialog {
         toolBar.activeToolBarItemIndex = -1;
         hint = null;
         showPopupDropHint = false;
+        activeVirtualDesktopIndex = -1;
+        activeVirtualDesktopHoverTime = -1;
         updateHintContent();
         toolBar.initToolbar();
     }

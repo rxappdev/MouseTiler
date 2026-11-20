@@ -118,6 +118,9 @@
         <entry name="autoRemoveEmptyVirtualDesktops" type="Bool">
             <default>false</default>
         </entry>
+        <entry name="autoRemoveIgnoreAppsOnAllDesktops" type="Bool">
+            <default>false</default>
+        </entry>
         <entry name="popupLayout" type="String">
             <default>1x1
 2x1
@@ -397,7 +400,6 @@ TOGGLE_SUGGESTIONS
 TOGGLE_CENTER_IN_TILE
 TOGGLE_SHOW_ALL
 HIDE_TILER
-TOGGLE_AUTO_TILE_DESKTOP
 CLOSE_WINDOW
 TOGGLE_KEEP_ABOVE
 TOGGLE_KEEP_BELOW
@@ -405,7 +407,8 @@ MAXIMIZE
 TRUE_MAXIMIZE
 MINIMIZE_OTHER
 MINIMIZE_OBSTRUCTED
-CUSTOM_LAYOUT_MODE</default>
+CUSTOM_LAYOUT_MODE
+TOGGLE_AUTO_TILE_DESKTOP</default>
         </entry>
         <entry name="toolBarHoverTime" type="Int">
             <default>1000</default>

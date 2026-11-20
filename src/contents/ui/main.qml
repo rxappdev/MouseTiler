@@ -174,7 +174,6 @@ TOGGLE_SUGGESTIONS
 TOGGLE_CENTER_IN_TILE
 TOGGLE_SHOW_ALL
 HIDE_TILER
-TOGGLE_AUTO_TILE_DESKTOP
 CLOSE_WINDOW
 TOGGLE_KEEP_ABOVE
 TOGGLE_KEEP_BELOW
@@ -182,7 +181,8 @@ MAXIMIZE
 TRUE_MAXIMIZE
 MINIMIZE_OTHER
 MINIMIZE_OBSTRUCTED
-CUSTOM_LAYOUT_MODE`;
+CUSTOM_LAYOUT_MODE
+TOGGLE_AUTO_TILE_DESKTOP`;
 
         useAutoTilerPreview = KWin.readConfig("debugDesignAuto", false);
 
@@ -231,6 +231,7 @@ CUSTOM_LAYOUT_MODE`;
             moveBackOnTile: KWin.readConfig("moveBackOnTile", false),
             showAddVirtualDesktopButton: KWin.readConfig("showAddVirtualDesktopButton", true),
             autoRemoveEmptyVirtualDesktops: KWin.readConfig("autoRemoveEmptyVirtualDesktops", false),
+            autoRemoveIgnoreAppsOnAllDesktops: KWin.readConfig("autoRemoveIgnoreAppsOnAllDesktops", false),
             shortcutChangeMode: KWin.readConfig("shortcutChangeMode", "Meta+Ctrl+Space"),
             shortcutShowAllSpan: KWin.readConfig("shortcutShowAllSpan", "Ctrl+Space"),
             shortcutVisibility: KWin.readConfig("shortcutVisibility", "Meta+Space"),
@@ -905,7 +906,11 @@ CUSTOM_LAYOUT_MODE`;
     }
 
     function addWindow(client) {
-        if (!isValidWindow(client)) return;
+        if (!isValidWindow(client)) {
+            client.closed.connect(onClosedInvalid);
+            allConnections.push(onClosedInvalid);
+            return;
+        }
         log('Adding window: ' + client.resourceClass);
 
         autoTiler.windowAdded(client);
@@ -915,6 +920,7 @@ CUSTOM_LAYOUT_MODE`;
         client.interactiveMoveResizeStepped.connect(onInteractiveMoveResizeStepped);
         client.interactiveMoveResizeFinished.connect(onInteractiveMoveResizeFinished);
         client.maximizedAboutToChange.connect(onWindowMaximizedAboutToChange);
+        client.desktopsChanged.connect(onWindowDesktopsChanged);
 
         allConnections.push(disconnectAll);
 
@@ -934,6 +940,9 @@ CUSTOM_LAYOUT_MODE`;
                 }
                 if (client.maximizedAboutToChange) {
                     client.maximizedAboutToChange.disconnect(onWindowMaximizedAboutToChange);
+                }
+                if (client.desktopsChanged) {
+                    client.desktopsChanged.disconnect(onWindowDesktopsChanged);
                 }
                 let indexOf = allConnections.indexOf(disconnectAll);
                 if (indexOf != -1) {
@@ -980,6 +989,23 @@ CUSTOM_LAYOUT_MODE`;
                 }
             }
             autoTiler.windowMaximizedAboutToChange(client, mode);
+        }
+
+        function onWindowDesktopsChanged() {
+            removeEmptyVirtualDesktops();
+        }
+
+        function onClosedInvalid() {
+            if (client) {
+                if (client.closed) {
+                    client.closed.disconnect(onClosedInvalid);
+                }
+            }
+            let indexOf = allConnections.indexOf(onClosedInvalid);
+            if (indexOf != -1) {
+                allConnections.splice(indexOf, 1);
+            }
+            removeEmptyVirtualDesktops();
         }
 
         function onClosed() {
@@ -1695,8 +1721,13 @@ CUSTOM_LAYOUT_MODE`;
             let window = Workspace.stackingOrder[i];
             if (isValidWindow(window)) {
                 if (window.onAllDesktops) {
-                    // A window occupies all windows - do not remove anything
-                    return;
+                    if (config.autoRemoveIgnoreAppsOnAllDesktops) {
+                        // A window occupies all desktops - ignore it
+                        continue;
+                    } else {
+                        // A window occupies all desktops - do not remove anything
+                        return;
+                    }
                 }
                 for (let d = 0; d < window.desktops.length; d++) {
                     let index = Workspace.desktops.indexOf(window.desktops[d]);
@@ -1713,7 +1744,7 @@ CUSTOM_LAYOUT_MODE`;
         }
 
         // i must be > 0, we do not delete the first desktop
-        for (let i = virtualDesktopWindowCount.length; i > 0; i--) {
+        for (let i = virtualDesktopWindowCount.length - 1; i > 0; i--) {
             if (virtualDesktopWindowCount[i] == 0) {
                 log('Trying to remove empty virtual desktop with index: ' + i);
                 Workspace.removeDesktop(Workspace.desktops[i]);
